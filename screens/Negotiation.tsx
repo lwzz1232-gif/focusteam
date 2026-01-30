@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '../components/Button';
-import { SessionConfig, Partner, SessionMode } from '../types';
+import { SessionConfig, Partner, SessionMode, Screen } from '../types';
 import { Zap, Timer, CheckCircle2, User, Users, Clock } from 'lucide-react';
 import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../utils/firebaseConfig';
+import { useSession } from '../context/SessionContext';
 import * as THREE from 'three';
 
 // --- VISUAL: STARDUST & CONNECTION BACKGROUND ---
@@ -94,11 +95,10 @@ interface NegotiationProps {
   partner: Partner;
   sessionId: string; 
   userId: string;    
-  onNegotiationComplete: (finalConfig: SessionConfig) => void;
-  onSkipMatch: () => void;
 }
 
-export const Negotiation: React.FC<NegotiationProps> = ({ config, partner, sessionId, userId, onNegotiationComplete, onSkipMatch }) => {
+export const Negotiation: React.FC<NegotiationProps> = ({ config, partner, sessionId, userId }) => {
+  const { handleNegotiationComplete, handleCancelMatch } = useSession();
   const [step, setStep] = useState<'INPUT' | 'WAITING' | 'REVIEW' | 'AGREED'>('INPUT');
   const [inputTimer, setInputTimer] = useState(15);
   
@@ -214,10 +214,10 @@ export const Negotiation: React.FC<NegotiationProps> = ({ config, partner, sessi
 
   useEffect(() => {
     if (step === 'AGREED' && finalConfig) {
-      const timer = setTimeout(() => onNegotiationComplete(finalConfig), 2000); // Faster transition (2s)
+      const timer = setTimeout(() => handleNegotiationComplete(finalConfig), 2000); // Faster transition (2s)
       return () => clearTimeout(timer);
     }
-  }, [step, finalConfig, onNegotiationComplete]);
+  }, [step, finalConfig, handleNegotiationComplete]);
 
   // --- RENDER ---
   return (
@@ -309,7 +309,7 @@ export const Negotiation: React.FC<NegotiationProps> = ({ config, partner, sessi
                 </div>
 
                 <div className="flex gap-4 mt-8">
-                   <button onClick={onSkipMatch} className="px-6 py-4 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 text-sm font-medium transition-colors">
+                   <button onClick={handleCancelMatch} className="px-6 py-4 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 text-sm font-medium transition-colors">
                       Skip
                    </button>
                    <button onClick={() => handleSubmit()} className="flex-1 bg-white text-black hover:bg-blue-50 font-bold rounded-xl py-4 shadow-[0_0_20px_rgba(255,255,255,0.3)] transition-all transform hover:scale-[1.02]">

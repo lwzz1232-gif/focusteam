@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { SessionConfig, Partner, User } from '../types';
+import { SessionConfig, Partner, User, Screen } from '../types';
 import { AlertTriangle, ExternalLink, X, Wifi } from 'lucide-react';
 import { useMatchmaking } from '../hooks/useMatchmaking';
+import { useSession } from '../context/SessionContext';
 import { db } from '../utils/firebaseConfig';
 import { doc, onSnapshot, collection, addDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import Globe from 'react-globe.gl';
@@ -104,11 +105,10 @@ const genRandomArcs = () => {
 interface MatchingProps {
   user: User;
   config: SessionConfig;
-  onMatched: (partner: Partner, sessionId: string) => void;
-  onCancel: () => void;
 }
 
-export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onCancel }) => {
+export const Matching: React.FC<MatchingProps> = ({ user, config }) => {
+  const { handleMatched, handleCancelMatch } = useSession();
   const [statusText, setStatusText] = useState("Initializing Global Mesh...");
   const [sessionIdToWatch, setSessionIdToWatch] = useState<string | null>(null);
   const [hasCalledOnMatch, setHasCalledOnMatch] = useState(false);
@@ -203,7 +203,7 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
 
             // 2. WAIT 2.5 SECONDS THEN CHANGE PAGE
             setTimeout(() => {
-                onMatched({ 
+                handleMatched({
                     id: p.userId, 
                     name: p.displayName || 'Partner', 
                     type: sessionData.config?.type || 'ANY' 
@@ -278,7 +278,7 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
         <div className="relative z-20 max-w-md w-full bg-red-950/80 border border-red-500/50 rounded-xl p-6 text-center backdrop-blur-md">
           {/* ... Error UI ... */}
           <div className="text-white">Error: {error}</div>
-          <button onClick={() => { cancelSearch(); onCancel(); }} className="text-slate-400 mt-4 underline">Cancel</button>
+          <button onClick={() => { cancelSearch(); handleCancelMatch(); }} className="text-slate-400 mt-4 underline">Cancel</button>
         </div>
       ) : (
         // Hide UI when warping to make it cinematic
@@ -303,7 +303,7 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
 
           <div className="mt-20 pointer-events-auto">
             <button
-                onClick={() => { cancelSearch(); onCancel(); }}
+                onClick={() => { cancelSearch(); handleCancelMatch(); }}
                 className="group flex items-center gap-3 px-8 py-3 bg-black/40 hover:bg-red-900/20 text-slate-400 hover:text-red-400 border border-white/10 hover:border-red-500/50 rounded-full transition-all duration-300 backdrop-blur-md"
             >
                 <span className="text-xs font-bold uppercase tracking-widest group-hover:line-through">Cancel Search</span>

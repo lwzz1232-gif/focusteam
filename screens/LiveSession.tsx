@@ -6,6 +6,7 @@ import { Mic, MicOff, Video, VideoOff, Sparkles, LogOut, User as UserIcon, Messa
 import { ChatWindow } from '../components/ChatWindow';
 import { TaskBoard } from '../components/TaskBoard';
 import { SessionRecap } from '../components/SessionRecap';
+import { useSession } from '../context/SessionContext';
 import { useChat } from '../hooks/useChat';
 import { useWebRTC } from '../hooks/useWebRTC';
 import { db } from '../utils/firebaseConfig';
@@ -16,10 +17,10 @@ interface LiveSessionProps {
   partner: Partner;
   config: SessionConfig;
   sessionId: string;
-  onEndSession: () => void;
 }
 
-export const LiveSession: React.FC<LiveSessionProps> = ({ user, partner, config, sessionId, onEndSession }) => {
+export const LiveSession: React.FC<LiveSessionProps> = ({ user, partner, config, sessionId }) => {
+  const { handleEndSession } = useSession();
   const isTest = config.duration === SessionDuration.TEST;
   // --- LOGIC STATE ---
   const [phase, setPhase] = useState<SessionPhase>(SessionPhase.ICEBREAKER);
@@ -223,7 +224,7 @@ export const LiveSession: React.FC<LiveSessionProps> = ({ user, partner, config,
 
       if ((data.status === 'completed' || data.status === 'aborted') && data.abortedBy && data.abortedBy !== user.id) {
         alert("Partner ended the session.");
-        onEndSession();
+        handleEndSession();
       }
     });
     return () => unsub();
@@ -440,7 +441,7 @@ export const LiveSession: React.FC<LiveSessionProps> = ({ user, partner, config,
   const finishSession = async (early: boolean) => {
     if (localStream) localStream.getTracks().forEach(t => t.stop());
     if (early && sessionId) await updateDoc(doc(db, 'sessions', sessionId), { status: 'aborted', abortedBy: user.id }).catch(() => { });
-    if (early) onEndSession();
+    if (early) handleEndSession();
     else setPhase(SessionPhase.COMPLETED);
   };
   const handleExitClick = () => {
@@ -481,7 +482,7 @@ export const LiveSession: React.FC<LiveSessionProps> = ({ user, partner, config,
 
       {phase === SessionPhase.COMPLETED && (
         <div className="absolute inset-0 z-50">
-          <SessionRecap user={user} partner={partner} duration={(Date.now() - startTime) / 60000} tasks={myTasks} onClose={onEndSession} />
+          <SessionRecap user={user} partner={partner} duration={(Date.now() - startTime) / 60000} tasks={myTasks} onClose={handleEndSession} />
         </div>
       )}
 

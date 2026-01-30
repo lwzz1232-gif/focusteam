@@ -10,12 +10,28 @@ import { LiveSession } from './screens/LiveSession';
 import { Admin } from './screens/Admin';
 import { useAuth } from './hooks/useAuth';
 import { Screen, SessionConfig, Partner, SessionType, SessionDuration, SessionMode } from './types';
+import { SessionProvider, useSession } from './context/SessionContext';
 import { db } from './utils/firebaseConfig';
 import { collection, query, where, getDocs, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { getAuth, signOut } from 'firebase/auth'; 
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 export const App: React.FC = () => {
+  const [currentScreen, setCurrentScreen] = useState<Screen>(Screen.SPLASH);
+
+  return (
+    <SessionProvider setCurrentScreen={setCurrentScreen}>
+      <AppContent currentScreen={currentScreen} setCurrentScreen={setCurrentScreen} />
+    </SessionProvider>
+  );
+};
+
+interface AppContentProps {
+  currentScreen: Screen;
+  setCurrentScreen: (s: Screen) => void;
+}
+
+const AppContent: React.FC<AppContentProps> = ({ currentScreen, setCurrentScreen }) => {
   // SAFETY CHECK - if auth hook fails
   let authHook = null;
   try {
@@ -43,16 +59,18 @@ export const App: React.FC = () => {
   }
 
   const { user, loading } = authHook;
-  const [currentScreen, setCurrentScreen] = useState<Screen>(Screen.SPLASH);
-  const [sessionConfig, setSessionConfig] = useState<SessionConfig>({
-    type: SessionType.STUDY,
-    duration: SessionDuration.MIN_30,
-    mode: SessionMode.DEEP_WORK,
-    preTalkMinutes: 5,
-    postTalkMinutes: 5
-  });
-  const [partner, setPartner] = useState<Partner | null>(null);
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const {
+    sessionConfig,
+    partner,
+    sessionId,
+    setPartner,
+    setSessionId,
+    handleStartMatch,
+    handleMatched,
+    handleNegotiationComplete,
+    handleCancelMatch,
+    handleEndSession
+  } = useSession();
 
   // --- NEW: HANDLE LOGOUT FUNCTION ---
   const handleLogout = async () => {
@@ -114,76 +132,6 @@ const handleSplashComplete = () => {
     setCurrentScreen(Screen.LANDING);
   }
 };
-  // --- UPDATED: Async to handle Test Session Creation ---
-  const handleStartMatch = async (config: SessionConfig) => {
-    setSessionConfig(config);
-    
-    // TEST MODE: Skip matching for admins AND create a dummy session doc
-    if (config.duration === SessionDuration.TEST && (user?.role === 'admin' || user?.role === 'dev')) {
-      const botId = 'bot-' + Date.now();
-      const botPartner: Partner = {
-        id: botId,
-        name: 'Test Bot',
-        type: config.type
-      };
-      
-      const testSessionId = `TEST_${user.id}_${Date.now()}`;
-      
-      try {
-          // Create a real document so LiveSession listeners have something to sync with
-          await setDoc(doc(db, 'sessions', testSessionId), {
-              type: config.type,
-              config,
-              participants: [user.id, botId],
-              participantInfo: [
-                  { userId: user.id, displayName: user.name, photoURL: user.avatar || '' },
-                  { userId: botId, displayName: 'Test Bot', photoURL: '' }
-              ],
-              createdAt: serverTimestamp(),
-              started: true,
-              phase: 'ICEBREAKER', // Initialize phase so timer starts
-              status: 'active'
-          });
-          
-          setPartner(botPartner);
-          setSessionId(testSessionId);
-          setCurrentScreen(Screen.SESSION); // Skip matching & negotiation
-      } catch (e) {
-          console.error("Failed to create test session:", e);
-          alert("Error starting test mode. Check console.");
-      }
-    } else {
-      // NORMAL USER FLOW (Unchanged)
-      setCurrentScreen(Screen.MATCHING);
-    }
-  };
-
-  const handleMatched = (partner: Partner, sessionId: string) => {
-    console.log(`[APP] Match found! Partner:`, partner, 'SessionId:', sessionId);
-    
-    setPartner(partner);
-    setSessionId(sessionId);
-    
-    // Move to negotiation immediately after match
-    setCurrentScreen(Screen.NEGOTIATION);
-  };
-
-  const handleNegotiationComplete = (finalConfig: SessionConfig) => {
-    setSessionConfig(finalConfig);
-    setCurrentScreen(Screen.SESSION);
-  };
-
-  const handleCancelMatch = () => {
-    setPartner(null);
-    setSessionId(null);
-    setCurrentScreen(Screen.DASHBOARD);
-  };
-
-const handleEndSession = () => {
-    setPartner(null);
-    setSessionId(null);
-    setCurrentScreen(Screen.DASHBOARD);
-  };
 
   // 1. CHECK FOR LANDING PAGE (Render without Layout)
   if (currentScreen === Screen.LANDING) {
@@ -215,7 +163,6 @@ const handleEndSession = () => {
       {currentScreen === Screen.DASHBOARD && user && (
         <Dashboard 
           user={user} 
-          onStartMatch={handleStartMatch}
           onLogout={handleLogout} 
         />
       )}
@@ -224,8 +171,6 @@ const handleEndSession = () => {
         <Matching 
           user={user}
           config={sessionConfig} 
-          onMatched={handleMatched}
-          onCancel={handleCancelMatch}
         />
       )}
 
@@ -235,8 +180,6 @@ const handleEndSession = () => {
           partner={partner}
           sessionId={sessionId!} 
           userId={user.id}       
-          onNegotiationComplete={handleNegotiationComplete}
-          onSkipMatch={handleCancelMatch}
         />
       )}
 
@@ -246,7 +189,6 @@ const handleEndSession = () => {
           partner={partner}
           config={sessionConfig}
           sessionId={sessionId}
-          onEndSession={handleEndSession}
         />
       )}
 

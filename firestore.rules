@@ -14,7 +14,8 @@ service cloud.firestore {
     // Admins/Devs can read all (logic handled in app for now, strict rule below)
     match /users/{userId} {
       allow read: if isSignedIn(); 
-      allow write: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.role == 'user';
+      allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
     }
 
     // QUEUE: Users can manage their own entry

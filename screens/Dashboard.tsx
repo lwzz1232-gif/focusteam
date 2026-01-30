@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '../components/Button';
-import { SessionType, SessionDuration, SessionConfig, SessionMode, User } from '../types';
+import { SessionType, SessionDuration, SessionConfig, SessionMode, User, Screen } from '../types';
 import { Briefcase, BookOpen, Code, Clock, Coffee, Play, FlaskConical, LogOut, ArrowDown, ShieldCheck } from 'lucide-react'; // Added ShieldCheck icon
 import { LiveRequests } from '../components/LiveRequests';
+import { useSession } from '../context/SessionContext';
 import { db } from '../utils/firebaseConfig';
 import { collection, onSnapshot } from 'firebase/firestore';
 
 interface DashboardProps {
     user: User;
-    onStartMatch: (config: SessionConfig) => void;
     onLogout: () => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ user, onStartMatch, onLogout }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ user, onLogout }) => {
+  const { handleStartMatch } = useSession();
   const [selectedType, setSelectedType] = useState<SessionType>(SessionType.STUDY);
   const [selectedDuration, setSelectedDuration] = useState<SessionDuration>(SessionDuration.MIN_30);
   
@@ -61,13 +62,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onStartMatch, onLogo
   ];
 
   const handleStart = () => {
-    onStartMatch({
+    handleStartMatch({
       type: selectedType,
       duration: selectedDuration,
       mode: SessionMode.DEEP_WORK,
       preTalkMinutes: selectedDuration === SessionDuration.TEST ? 0.5 : 5,
       postTalkMinutes: selectedDuration === SessionDuration.TEST ? 0.5 : 5
-    });
+    }, user);
   };
 
   return (
@@ -193,7 +194,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onStartMatch, onLogo
       <div id="live-lobby-section" className="w-full border-t border-white/5 pt-8 pb-8">
          <LiveRequests 
             currentUser={user} 
-            onJoinSession={(partnerId, config) => onStartMatch(config)} 
+            onJoinSession={(partnerId, config) => handleStartMatch(config, user)}
          />
       </div>
 

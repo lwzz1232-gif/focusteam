@@ -25,7 +25,7 @@ export const generateIcebreaker = async (sessionType: SessionType): Promise<stri
   }
 
   try {
-    const model = "gemini-2.5-flash";
+    const model = "gemini-1.5-flash";
     const prompt = `Generate a single, fun, short, and engaging icebreaker question for two people who are about to start a "${sessionType}" session. 
     Keep it under 20 words. Do not include quotes.`;
 

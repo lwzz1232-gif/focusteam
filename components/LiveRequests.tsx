@@ -14,7 +14,7 @@ interface LiveRequestsProps {
 interface WaitingRoomRequest {
   id: string;
   userId: string;
-  userName: string;
+  userDisplayName: string;
   config: SessionConfig;
   createdAt: Timestamp;
 }
@@ -56,7 +56,7 @@ export const LiveRequests: React.FC<LiveRequestsProps> = ({ currentUser, onJoinS
   useEffect(() => {
     // Only get the last 20 requests to save bandwidth
     const q = query(
-        collection(db, 'waiting_room'), 
+        collection(db, 'queue'),
         orderBy('createdAt', 'desc'), 
         limit(20)
     );
@@ -156,13 +156,13 @@ export const LiveRequests: React.FC<LiveRequestsProps> = ({ currentUser, onJoinS
                     <div className="flex items-center gap-3">
                         {/* Avatar */}
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-slate-800 to-slate-900 border border-white/10 flex items-center justify-center text-white font-bold text-sm shadow-inner group-hover:border-blue-500/30 transition-colors">
-                            {req.userName ? req.userName.substring(0,2).toUpperCase() : "??"}
+                            {req.userDisplayName ? req.userDisplayName.substring(0,2).toUpperCase() : "??"}
                         </div>
                         
                         {/* Name & Time */}
                         <div>
                             <div className="text-sm font-bold text-white flex items-center gap-2">
-                                {req.userName}
+                                {req.userDisplayName}
                             </div>
                             <div className="text-[11px] text-slate-500 flex items-center gap-1">
                                 <Clock size={11} /> 

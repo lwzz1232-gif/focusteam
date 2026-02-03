@@ -112,12 +112,10 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
   const [statusText, setStatusText] = useState("Initializing Global Mesh...");
   const [sessionIdToWatch, setSessionIdToWatch] = useState<string | null>(null);
   const [hasCalledOnMatch, setHasCalledOnMatch] = useState(false);
-  const [isInLobby, setIsInLobby] = useState(false);
   
   // NEW STATE: Controls the Warp Animation
   const [isWarping, setIsWarping] = useState(false);
 
-  const lobbyTicketRef = useRef<string | null>(null);
   const globeEl = useRef<any>();
   const arcsData = useMemo(() => genRandomArcs(), []);
   
@@ -136,50 +134,19 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
     setSessionIdToWatch(sessionId);
   });
 
+  const isInLobby = status === 'SEARCHING';
+
  useEffect(() => {
     joinQueue(config);
     
-    // This helps delete the ghost if someone closes the tab
-    const handleTabClose = () => {
-       if (lobbyTicketRef.current) {
-         deleteDoc(doc(db, 'waiting_room', lobbyTicketRef.current));
-       }
-    };
-    window.addEventListener('beforeunload', handleTabClose);
-
     return () => {
-      window.removeEventListener('beforeunload', handleTabClose);
       cancelSearch();
-      if (lobbyTicketRef.current) deleteDoc(doc(db, 'waiting_room', lobbyTicketRef.current)).catch(console.error);
     };
   }, [config, joinQueue, cancelSearch]);
 
-  // --- LOBBY LOGIC ---
-  useEffect(() => {
-    let timeoutId: NodeJS.Timeout;
-    let isActive = true;
-
-    if (status === 'SEARCHING' && !sessionIdToWatch && !isInLobby) {
-        timeoutId = setTimeout(async () => {
-            if (!isActive || sessionIdToWatch || lobbyTicketRef.current) return;
-            try {
-                const lobbyRef = await addDoc(collection(db, 'waiting_room'), {
-                    userId: user.id, userName: user.name, config, createdAt: serverTimestamp()
-                });
-                if (!isActive) deleteDoc(lobbyRef).catch(console.error);
-                else {
-                    lobbyTicketRef.current = lobbyRef.id;
-                    setIsInLobby(true); 
-                }
-            } catch (e) { console.error("Lobby broadcast failed", e); }
-        }, 10000); 
-    } 
-    else if (lobbyTicketRef.current && (sessionIdToWatch || status === 'MATCHED')) {
-        deleteDoc(doc(db, 'waiting_room', lobbyTicketRef.current)).catch(console.error);
-        lobbyTicketRef.current = null;
-    }
-    return () => { clearTimeout(timeoutId); isActive = false; };
-  }, [status, sessionIdToWatch, user, config, isInLobby]);
+  // --- LOBBY LOGIC (Deprecated manual broadcast) ---
+  // The useMatchmaking hook already adds the user to the 'queue' collection immediately.
+  // Dashboard and LiveRequests now listen to 'queue' directly.
 
   // --- MODIFIED SESSION LISTENER ---
   useEffect(() => {
@@ -222,14 +189,19 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
   // Text Rotation
   useEffect(() => {
     if(isWarping) return; // Don't rotate text if warping
-    if (isInLobby) { setStatusText("Broadcasting to Public Lobby..."); return; }
     if (status === 'SEARCHING') {
-      const msgs = [`Scanning for ${config.type}...`, "Triangulating signal...", "Handshaking with peer network..."];
+      const msgs = [
+        `Scanning for ${config.type}...`,
+        "Triangulating signal...",
+        "Handshaking with peer network...",
+        "Broadcasting to Global Mesh..."
+      ];
       let i = 0;
+      setStatusText(msgs[0]);
       const interval = setInterval(() => { i = (i + 1) % msgs.length; setStatusText(msgs[i]); }, 3000);
       return () => clearInterval(interval);
     } 
-  }, [status, config, isInLobby, isWarping]);
+  }, [status, config, isWarping]);
 
   useEffect(() => {
     if (globeEl.current) {

@@ -14,7 +14,11 @@ service cloud.firestore {
     // Admins/Devs can read all (logic handled in app for now, strict rule below)
     match /users/{userId} {
       allow read: if isSignedIn(); 
-      allow write: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) ||
+        request.resource.data.role == resource.data.role
+      );
     }
 
     // QUEUE: Users can manage their own entry
@@ -31,9 +35,15 @@ service cloud.firestore {
       );
 
       // WebRTC Signaling
-      match /callerCandidates/{id} { allow read, write: if isSignedIn(); }
-      match /calleeCandidates/{id} { allow read, write: if isSignedIn(); }
-      match /messages/{id} { allow read, write: if isSignedIn(); }
+      match /callerCandidates/{id} {
+        allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/sessions/$(sessionId)).data.participants;
+      }
+      match /calleeCandidates/{id} {
+        allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/sessions/$(sessionId)).data.participants;
+      }
+      match /messages/{id} {
+        allow read, write: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/sessions/$(sessionId)).data.participants;
+      }
     }
 
     // REPORTS: Anyone signed in can create

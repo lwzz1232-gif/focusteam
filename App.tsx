@@ -16,13 +16,11 @@ import { getAuth, signOut } from 'firebase/auth';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 export const App: React.FC = () => {
-  // SAFETY CHECK - if auth hook fails
-  let authHook = null;
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    authHook = useAuth();
-  } catch (e) {
-    console.error("Auth hook failed:", e);
+  const { user, loading, error: authError } = useAuth();
+  const [currentScreen, setCurrentScreen] = useState<Screen>(Screen.SPLASH);
+
+  // Handle Authentication Errors
+  if (authError) {
     return (
       <div className="w-screen h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full bg-red-500/10 border border-red-500/50 rounded-xl p-6 text-center">
@@ -30,7 +28,7 @@ export const App: React.FC = () => {
             <AlertTriangle size={32} className="text-red-500" />
           </div>
           <h3 className="text-xl font-bold text-white mb-2">Critical Error</h3>
-          <p className="text-slate-300 mb-4">Authentication system failed to load</p>
+          <p className="text-slate-300 mb-4">{authError}</p>
           <button 
             onClick={() => window.location.reload()}
             className="w-full bg-white text-black font-bold py-3 rounded-lg hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
@@ -41,9 +39,6 @@ export const App: React.FC = () => {
       </div>
     );
   }
-
-  const { user, loading } = authHook;
-  const [currentScreen, setCurrentScreen] = useState<Screen>(Screen.SPLASH);
   const [sessionConfig, setSessionConfig] = useState<SessionConfig>({
     type: SessionType.STUDY,
     duration: SessionDuration.MIN_30,
@@ -94,15 +89,18 @@ export const App: React.FC = () => {
   }, []);
 
  useEffect(() => {
-  if (!loading) {
-    if (user) {
-      if (currentScreen === Screen.LOGIN || currentScreen === Screen.LANDING) {
-        setCurrentScreen(Screen.DASHBOARD);
-      }
-    } else {
-      if (currentScreen !== Screen.SPLASH && currentScreen !== Screen.LOGIN && currentScreen !== Screen.LANDING) {
-        setCurrentScreen(Screen.LOGIN);
-      }
+  if (loading) return;
+
+  if (user) {
+    // Authenticated users should not be on Login/Landing/Splash (after splash completes)
+    if (currentScreen === Screen.LOGIN || currentScreen === Screen.LANDING) {
+      setCurrentScreen(Screen.DASHBOARD);
+    }
+  } else {
+    // Unauthenticated users should be on Splash, Landing, or Login
+    const isPublicScreen = [Screen.SPLASH, Screen.LANDING, Screen.LOGIN].includes(currentScreen);
+    if (!isPublicScreen) {
+      setCurrentScreen(Screen.LOGIN);
     }
   }
 }, [user, loading, currentScreen]);

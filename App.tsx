@@ -1,28 +1,33 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { Layout } from './components/Layout';
 import { Splash } from './screens/Splash';
 import { Login } from './screens/Login';
 import { Landing } from './screens/Landing';
 import { Dashboard } from './screens/Dashboard';
-import { Matching } from './screens/Matching';
 import { Negotiation } from './screens/Negotiation';
 import { LiveSession } from './screens/LiveSession';
-import { Admin } from './screens/Admin';
 import { useAuth } from './hooks/useAuth';
 import { Screen, SessionConfig, Partner, SessionType, SessionDuration, SessionMode } from './types';
 import { db } from './utils/firebaseConfig';
 import { collection, query, where, getDocs, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { getAuth, signOut } from 'firebase/auth'; 
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
+
+// Lazy load heavy components
+const Matching = lazy(() => import('./screens/Matching').then(m => ({ default: m.Matching })));
+const Admin = lazy(() => import('./screens/Admin').then(m => ({ default: m.Admin })));
+
+const LoadingScreen = () => (
+  <div className="flex-1 flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-4">
+    <Loader2 size={40} className="animate-spin text-blue-500" />
+    <p className="text-sm font-medium animate-pulse">Loading experience...</p>
+  </div>
+);
 
 export const App: React.FC = () => {
-  // SAFETY CHECK - if auth hook fails
-  let authHook = null;
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    authHook = useAuth();
-  } catch (e) {
-    console.error("Auth hook failed:", e);
+  const { user, loading, error } = useAuth();
+
+  if (error) {
     return (
       <div className="w-screen h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full bg-red-500/10 border border-red-500/50 rounded-xl p-6 text-center">
@@ -30,7 +35,7 @@ export const App: React.FC = () => {
             <AlertTriangle size={32} className="text-red-500" />
           </div>
           <h3 className="text-xl font-bold text-white mb-2">Critical Error</h3>
-          <p className="text-slate-300 mb-4">Authentication system failed to load</p>
+          <p className="text-slate-300 mb-4">{error || "Authentication system failed to load"}</p>
           <button 
             onClick={() => window.location.reload()}
             className="w-full bg-white text-black font-bold py-3 rounded-lg hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
@@ -41,8 +46,6 @@ export const App: React.FC = () => {
       </div>
     );
   }
-
-  const { user, loading } = authHook;
   const [currentScreen, setCurrentScreen] = useState<Screen>(Screen.SPLASH);
   const [sessionConfig, setSessionConfig] = useState<SessionConfig>({
     type: SessionType.STUDY,
@@ -221,12 +224,14 @@ const handleEndSession = () => {
       )}
       
       {currentScreen === Screen.MATCHING && user && (
-        <Matching 
-          user={user}
-          config={sessionConfig} 
-          onMatched={handleMatched}
-          onCancel={handleCancelMatch}
-        />
+        <Suspense fallback={<LoadingScreen />}>
+          <Matching
+            user={user}
+            config={sessionConfig}
+            onMatched={handleMatched}
+            onCancel={handleCancelMatch}
+          />
+        </Suspense>
       )}
 
       {currentScreen === Screen.NEGOTIATION && partner && user && (
@@ -250,7 +255,11 @@ const handleEndSession = () => {
         />
       )}
 
-      {currentScreen === Screen.ADMIN && <Admin onBack={() => setCurrentScreen(Screen.DASHBOARD)} />}
+      {currentScreen === Screen.ADMIN && (
+        <Suspense fallback={<LoadingScreen />}>
+          <Admin onBack={() => setCurrentScreen(Screen.DASHBOARD)} />
+        </Suspense>
+      )}
     </Layout>
   );
 };

@@ -21,7 +21,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onStartMatch, onLogo
 
   // 2. LISTEN TO DATABASE
  useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'waiting_room'), (snap) => {
+    const unsub = onSnapshot(collection(db, 'queue'), (snap) => {
       const now = Date.now();
       const fiveMinutesAgo = now - (5 * 60 * 1000); // 5 minutes in milliseconds
 

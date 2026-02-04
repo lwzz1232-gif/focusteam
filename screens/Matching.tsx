@@ -142,7 +142,7 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
     // This helps delete the ghost if someone closes the tab
     const handleTabClose = () => {
        if (lobbyTicketRef.current) {
-         deleteDoc(doc(db, 'waiting_room', lobbyTicketRef.current));
+         deleteDoc(doc(db, 'queue', lobbyTicketRef.current));
        }
     };
     window.addEventListener('beforeunload', handleTabClose);
@@ -150,7 +150,7 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
     return () => {
       window.removeEventListener('beforeunload', handleTabClose);
       cancelSearch();
-      if (lobbyTicketRef.current) deleteDoc(doc(db, 'waiting_room', lobbyTicketRef.current)).catch(console.error);
+      if (lobbyTicketRef.current) deleteDoc(doc(db, 'queue', lobbyTicketRef.current)).catch(console.error);
     };
   }, [config, joinQueue, cancelSearch]);
 
@@ -163,8 +163,13 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
         timeoutId = setTimeout(async () => {
             if (!isActive || sessionIdToWatch || lobbyTicketRef.current) return;
             try {
-                const lobbyRef = await addDoc(collection(db, 'waiting_room'), {
-                    userId: user.id, userName: user.name, config, createdAt: serverTimestamp()
+                const lobbyRef = await addDoc(collection(db, 'queue'), {
+                    userId: user.id,
+                    userDisplayName: user.name,
+                    userPhotoURL: user.avatar || '',
+                    config,
+                    createdAt: serverTimestamp(),
+                    sessionId: null
                 });
                 if (!isActive) deleteDoc(lobbyRef).catch(console.error);
                 else {
@@ -175,7 +180,7 @@ export const Matching: React.FC<MatchingProps> = ({ user, config, onMatched, onC
         }, 10000); 
     } 
     else if (lobbyTicketRef.current && (sessionIdToWatch || status === 'MATCHED')) {
-        deleteDoc(doc(db, 'waiting_room', lobbyTicketRef.current)).catch(console.error);
+        deleteDoc(doc(db, 'queue', lobbyTicketRef.current)).catch(console.error);
         lobbyTicketRef.current = null;
     }
     return () => { clearTimeout(timeoutId); isActive = false; };

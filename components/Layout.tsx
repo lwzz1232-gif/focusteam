@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { User, Screen, Notification } from '../types';
 import { LogOut, ShieldAlert, Instagram, Facebook, Music2, Bell, Inbox, CheckCircle2 } from 'lucide-react';
 import { Logo } from './Logo';
-import { getNotifications } from '../services/mockBackend';
-import { updateDoc, doc, deleteDoc } from 'firebase/firestore';
+import { updateDoc, doc, deleteDoc, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '../utils/firebaseConfig';
 
 interface LayoutProps {
@@ -28,41 +27,42 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, currentScreen, o
   const unreadCount = notifications.filter(n => !n.read).length;
 
   useEffect(() => {
-    if (user) {
-        const fetchNotes = async () => {
-            try {
-                const notes = await getNotifications(user.id);
-                const now = Date.now();
-                
-                // 1. Separate valid notes from expired ones
-                const validNotes: Notification[] = [];
-                
-                for (const n of notes) {
-                    const noteData = n as any;
-                    // If marked for deletion and time has passed, delete from DB
-                    if (noteData.deleteAt && noteData.deleteAt < now) {
-                        deleteDoc(doc(db, 'users', user.id, 'notifications', n.id)).catch(console.error);
-                    } else {
-                        validNotes.push(n);
-                    }
-                }
-                
-                // 2. Sort by timestamp (newest first)
-                validNotes.sort((a, b) => b.timestamp - a.timestamp);
-                setNotifications(validNotes);
-            } catch (error) {
-                console.error("Failed to fetch notifications:", error);
-            }
-        };
-
-        // Initial fetch
-        fetchNotes();
-        
-        // Poll every 5 seconds
-        const interval = setInterval(fetchNotes, 5000);
-        return () => clearInterval(interval);
+    if (!user) {
+        setNotifications([]);
+        return;
     }
-  }, [user]);
+
+    const q = query(
+        collection(db, 'users', user.id, 'notifications'),
+        orderBy('timestamp', 'desc')
+    );
+
+    const unsub = onSnapshot(q, (snapshot) => {
+        const now = Date.now();
+        const validNotes: Notification[] = [];
+        
+        snapshot.docs.forEach(snapDoc => {
+            const data = snapDoc.data() as any;
+            const noteId = snapDoc.id;
+
+            // Auto-cleanup expired notifications
+            if (data.deleteAt && data.deleteAt < now) {
+                deleteDoc(doc(db, 'users', user.id, 'notifications', noteId)).catch(console.error);
+            } else {
+                validNotes.push({
+                    ...data,
+                    id: noteId,
+                } as Notification);
+            }
+        });
+
+        setNotifications(validNotes);
+    }, (error) => {
+        console.error("Failed to fetch notifications:", error);
+    });
+
+    return () => unsub();
+  }, [user?.id]);
 
   const handleNotificationClick = async (id: string) => {
     if (!user) return;

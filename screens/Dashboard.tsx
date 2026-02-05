@@ -21,7 +21,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onStartMatch, onLogo
 
   // 2. LISTEN TO DATABASE
  useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'waiting_room'), (snap) => {
+    const unsub = onSnapshot(collection(db, 'queue'), (snap) => {
       const now = Date.now();
       const fiveMinutesAgo = now - (5 * 60 * 1000); // 5 minutes in milliseconds
 
@@ -29,8 +29,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onStartMatch, onLogo
         const data = doc.data();
         const isMe = data.userId === user.id;
         
-        // If the person joined more than 5 minutes ago, we treat them as a "ghost"
-        const joinedAt = data.joinedAt ? data.joinedAt.toMillis() : 0;
+        // Use 'createdAt' to match the schema in useMatchmaking.ts
+        const joinedAt = data.createdAt ? data.createdAt.toMillis() : 0;
         const isFresh = joinedAt > fiveMinutesAgo;
 
         return !isMe && isFresh;
